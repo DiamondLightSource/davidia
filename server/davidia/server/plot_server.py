@@ -232,7 +232,7 @@ def combine_and_keep_line_messages(
 
 
 class PlotState:
-    """Class for representing the state of a plot"""
+    """Class for representing the state of a plot."""
 
     def __init__(
         self,
@@ -252,7 +252,7 @@ class PlotState:
         self.lock = Lock()
 
     def clear(self):
-        """Clear all current and new data and selections"""
+        """Clear all current and new data and selections."""
         self.new_data_message = None
         self.new_selections_message = None
         self.current_data = None
@@ -284,6 +284,7 @@ class PlotServer:
     """
 
     def __init__(self):
+        self.loop: AbstractEventLoop | None = None
         self._clients: dict[str, list[PlotClient]] = defaultdict(list)
         self.client_status: StatusType = StatusType.busy
         self.uuids: list[str] = []
@@ -302,29 +303,54 @@ class PlotServer:
             set
         )  # map per plot ID its dependent plot IDs
 
-        def task_callback(future: Future[TaskResult]) -> None:
-            """Handles results from task manager"""
+        def task_callback(
+            future: Future[TaskResult],
+        ) -> None:
+            """Handle results from the plugin task manager."""
             loop = self.get_loop()
+
             if loop is None:
                 return
 
             try:
                 result = future.result()
             except CancelledError:
-                logger.info("Task was cancelled", exc_info=True)
+                logger.info(
+                    "Task was cancelled",
+                    exc_info=True,
+                )
                 return
             except Exception:
                 logger.exception("Task raised an exception")
                 return
 
             msg = result.result.get("plot_msg")
+
             if msg is None:
                 return
 
             assert isinstance(msg, _BasePlotMessage)
-            for pi in self.dependents[result.plot_id]:
-                loop.create_task(self._update_and_add_message(pi, msg, None))
-            loop.create_task(self.send_next_message())
+
+            async def apply_result() -> None:
+                target_plot_id = result.result.get("target_plot_id")
+
+                if target_plot_id is not None:
+                    await self._update_and_add_message(
+                        target_plot_id,
+                        msg,
+                        None,
+                    )
+                else:
+                    for dependent_plot_id in self.dependents[result.plot_id]:
+                        await self._update_and_add_message(
+                            dependent_plot_id,
+                            msg,
+                            None,
+                        )
+
+                await self.send_next_message()
+
+            loop.call_soon_threadsafe(lambda: loop.create_task(apply_result()))
 
         self.task_mgr = PluginTaskManager(task_callback)
 
@@ -799,7 +825,8 @@ class PlotServer:
                 case _PlotDataMessage():
 
                     def check_cm(
-                        cm_id: str, data: HeatmapData | ScatterData | SurfaceData
+                        cm_id: str,
+                        data: HeatmapData | ScatterData | SurfaceData,
                     ):
                         if data.colour_map:
                             self.last_colour_maps[cm_id] = data.colour_map
@@ -807,17 +834,30 @@ class PlotServer:
                             data.colour_map = self.last_colour_maps[cm_id]
 
                     if isinstance(msg, ImageMessage) and isinstance(
-                        msg.im_data, HeatmapData
+                        msg.im_data,
+                        HeatmapData,
                     ):
-                        check_cm("HM:" + plot_id, msg.im_data)
+                        check_cm(
+                            "HM:" + plot_id,
+                            msg.im_data,
+                        )
                     elif isinstance(msg, ScatterMessage):
-                        check_cm("SC:" + plot_id, msg.sc_data)
+                        check_cm(
+                            "SC:" + plot_id,
+                            msg.sc_data,
+                        )
                     elif isinstance(msg, SurfaceMessage):
-                        check_cm("SU:" + plot_id, msg.su_data)
+                        check_cm(
+                            "SU:" + plot_id,
+                            msg.su_data,
+                        )
 
                     plot_state.current_data = msg
                     new_msg = plot_state.new_data_message = ws_pack(msg)
-                    add_new_task = True
+
+                    self._add_data_change_selection_tasks(plot_id)
+
+                    add_new_task = False
 
                 case _:
                     logger.warning("Did not handle update of %s", msg)
@@ -828,13 +868,50 @@ class PlotServer:
 
         return new_msg
 
-    def _add_selection_tasks(self, plot_id):
+    def _add_selection_tasks(
+        self,
+        plot_id: str,
+    ) -> None:
         plot_state = self.plot_states[plot_id]
-        if plot_state.current_selections:
-            for hook in self.selection_hooks[plot_id]:
-                for s in plot_state.current_selections:
-                    if isinstance(s, hook.selection_type):
-                        self.task_mgr.add_task(hook, SelectionEvent(selection=s))
+
+        if not plot_state.current_selections:
+            return
+
+        for hook in self.selection_hooks[plot_id]:
+            for selection in plot_state.current_selections:
+                if hook.accepts_selection(selection):
+                    self.task_mgr.add_task(
+                        hook,
+                        SelectionEvent(
+                            selection=selection,
+                        ),
+                    )
+
+    def _add_data_change_selection_tasks(
+        self,
+        plot_id: str,
+    ) -> None:
+        plot_state = self.plot_states[plot_id]
+
+        if not plot_state.current_selections:
+            return
+
+        for hook in self.selection_hooks[plot_id]:
+            if not getattr(
+                hook,
+                "rerun_on_data_change",
+                False,
+            ):
+                continue
+
+            for selection in plot_state.current_selections:
+                if hook.accepts_selection(selection):
+                    self.task_mgr.add_task(
+                        hook,
+                        SelectionEvent(
+                            selection=selection,
+                        ),
+                    )
 
     async def update(self, msg: _BasePlotMessage):
         """Processes any plot message into a client message and adds that to any client
@@ -887,67 +964,147 @@ class PlotServer:
     def clients_with_uuid(self, uuid: str):
         return (c for cl in self._clients.values() for c in cl if c.uuid == uuid)
 
-    async def set_client_config(self, plot_id: str, config: ClientConfigMessage):
+    async def set_client_config(
+        self,
+        plot_id: str,
+        config: ClientConfigMessage,
+    ):
         old_config = self.plot_configs.get(plot_id)
-        if old_config is None or old_config != config:
-            self.plot_configs[plot_id] = config
-            old_src = old_config.source if old_config else None
-            src = config.source if config else None
-            old_hook = self.plot_source_hooks.get(plot_id)
-            if (
-                old_hook
-                and old_src
-                and src
-                and old_src.model_dump(exclude={"activate"})
-                == src.model_dump(exclude={"activate"})
-            ):
-                logger.debug("Hook activate toggled for '%s': %s", src.plugin, src)
-                if src.activate:
-                    atexit.register(old_hook.stop)
-                    await old_hook.start()
-                else:
-                    old_hook.stop()
-                    atexit.unregister(old_hook.stop)
-                return
-            if src:
-                if old_hook is not None:
-                    old_hook.stop()
-                    atexit.unregister(old_hook.stop)
-                plugin = self.plugins_mgr.get_source_plugin(src.plugin)
-                if plugin is None:
-                    logger.warning("Source plugin '%s' unknown", src.plugin)
-                else:
-                    src_args = src.model_dump(exclude={"plugin", "activate"})
-                    logger.debug("Source args for %s: %s", plugin, src_args)
-                    hook = plugin(**src_args)
-                    self.plot_source_hooks[plot_id] = hook
-                    hook._bind(self, plot_id)
-                    atexit.register(hook.stop)
-                    if src.activate:
-                        await hook.start()
 
-            old_events = (
-                old_config.events
-                if old_config and old_config.events is not None
-                else []
+        if old_config is not None and old_config == config:
+            return
+
+        self.plot_configs[plot_id] = config
+
+        old_src = old_config.source if old_config is not None else None
+        src = config.source
+        old_hook = self.plot_source_hooks.get(plot_id)
+
+        # A newly configured source is started only after event
+        # hooks have been registered.
+        source_to_start: SourcePlugin | None = None
+
+        if (
+            old_hook
+            and old_src
+            and src
+            and old_src.model_dump(exclude={"activate"})
+            == src.model_dump(exclude={"activate"})
+        ):
+            logger.debug(
+                "Hook activate toggled for '%s': %s",
+                src.plugin,
+                src,
             )
-            events = config.events if config.events is not None else []
-            for evt in events:
-                if evt in old_events:
-                    continue
-                plugin = self.plugins_mgr.get_event_plugin(evt.plugin)
-                if plugin is None:
-                    logger.warning("Event plugin '%s' unknown", evt.plugin)
-                else:
-                    hook = plugin(**evt.model_dump(exclude={"plugin"}))
-                    hook._bind(plot_id, self.plot_states[plot_id])
-                    if isinstance(hook, SelectionEventPlugin):
-                        self.selection_hooks[plot_id].add(hook)
-                        self._add_selection_tasks(plot_id)
-                    else:
-                        logger.warning(
-                            "Event plugin '%s' not currently used", evt.plugin
-                        )
+
+            if src.activate:
+                atexit.register(old_hook.stop)
+                await old_hook.start()
+            else:
+                old_hook.stop()
+
+                try:
+                    atexit.unregister(old_hook.stop)
+                except Exception:
+                    logger.debug(
+                        "Source stop callback was not registered",
+                        exc_info=True,
+                    )
+
+            return
+
+        if src:
+            if old_hook is not None:
+                old_hook.stop()
+
+                try:
+                    atexit.unregister(old_hook.stop)
+                except Exception:
+                    logger.debug(
+                        "Source stop callback was not registered",
+                        exc_info=True,
+                    )
+
+            plugin = self.plugins_mgr.get_source_plugin(src.plugin)
+
+            if plugin is None:
+                logger.warning(
+                    "Source plugin '%s' unknown",
+                    src.plugin,
+                )
+            else:
+                src_args = src.model_dump(exclude={"plugin", "activate"})
+
+                logger.debug(
+                    "Source args for %s: %s",
+                    plugin,
+                    src_args,
+                )
+
+                source_hook = plugin(**src_args)
+
+                self.plot_source_hooks[plot_id] = source_hook
+
+                source_hook._bind(
+                    self,
+                    plot_id,
+                )
+
+                atexit.register(source_hook.stop)
+
+                if src.activate:
+                    source_to_start = source_hook
+
+        old_events = (
+            old_config.events if old_config and old_config.events is not None else []
+        )
+        events = config.events if config.events is not None else []
+
+        for evt in events:
+            if evt in old_events:
+                continue
+
+            plugin = self.plugins_mgr.get_event_plugin(evt.plugin)
+
+            if plugin is None:
+                logger.warning(
+                    "Event plugin '%s' unknown",
+                    evt.plugin,
+                )
+                continue
+
+            event_hook = plugin(**evt.model_dump(exclude={"plugin"}))
+
+            source_plot_id = getattr(
+                event_hook,
+                "source_plot_id",
+                plot_id,
+            )
+
+            event_hook._bind(
+                plot_id,
+                self.plot_states[plot_id],
+                lambda source_plot_id=source_plot_id: self.plot_source_hooks.get(
+                    source_plot_id
+                ),
+            )
+
+            if isinstance(
+                event_hook,
+                SelectionEventPlugin,
+            ):
+                self.selection_hooks[plot_id].add(event_hook)
+                self._add_selection_tasks(plot_id)
+            else:
+                logger.warning(
+                    "Event plugin '%s' not currently used",
+                    evt.plugin,
+                )
+
+        # Start the source after all event hooks for the plot
+        # have been registered.
+        if source_to_start is not None:
+            await source_to_start.start()
 
 
 async def handle_client(
