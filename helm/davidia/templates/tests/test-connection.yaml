@@ -11,5 +11,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ['{{ include "davidia.fullname" . }}:{{ .Values.service.port }}']
+      args: ['{{ .Release.Name }}-server:{{ .Values.server.port }}']
   restartPolicy: Never

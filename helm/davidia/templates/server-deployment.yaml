@@ -4,7 +4,8 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}-server
 spec:
-  replicas: {{ .Values.server.replicas }}
+  # Plot state and sessions live in memory, so this must stay at 1 replica.
+  replicas: 1
   selector:
     matchLabels:
       app: davidia-server
@@ -16,18 +17,17 @@ spec:
       containers:
         - name: server
           image: "{{ .Values.server.image.repository }}:{{ .Values.server.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.server.image.pullPolicy }}
 
+          # Websocket-only server (same as the image's CMD)
           command:
-            - /opt/conda/envs/davidia/bin/python
-            - -m
-            - davidia.main
+            - dvd-ws-server
 
           args:
             - --host
             - 0.0.0.0
             - --port
-            - "8000"
+            - {{ .Values.server.port | quote }}
 
           ports:
             - name: http
@@ -38,4 +38,25 @@ spec:
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
+
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+
+          {{- with .Values.server.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+          {{- with .Values.server.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+      {{- with .Values.server.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- end }}
