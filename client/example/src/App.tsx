@@ -19,6 +19,7 @@ export default function App() {
       <TabList>
         <Tab>Connected</Tab>
         <Tab>ARPES Plot</Tab>
+        <Tab>ARPES Explore</Tab>
         <Tab>Line</Tab>
         <Tab>Image</Tab>
         <Tab>Any</Tab>
@@ -28,6 +29,15 @@ export default function App() {
       </TabPanel>
       <TabPanel>
         <ARPESTab uuid={uuid} host={host} port={port} />
+      </TabPanel>
+      <TabPanel>
+        {/* plots of this browser tab only: needs the server run with DVD_BATON_FREE_PREFIX=explore- */}
+        <ARPESTab
+          uuid={uuid}
+          host={host}
+          port={port}
+          plotPrefix={`explore-${uuid}-`}
+        />
       </TabPanel>
       <TabPanel>
         <LineTab />
