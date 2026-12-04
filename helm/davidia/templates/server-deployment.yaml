@@ -29,6 +29,11 @@ spec:
             - --port
             - {{ .Values.server.port | quote }}
 
+          {{- with .Values.server.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
           ports:
             - name: http
               containerPort: {{ .Values.server.port }}
@@ -57,6 +62,11 @@ spec:
 
       {{- with .Values.server.volumes }}
       volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      {{- with .Values.server.affinity }}
+      affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 {{- end }}
