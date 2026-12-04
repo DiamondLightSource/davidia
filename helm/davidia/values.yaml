@@ -41,6 +41,23 @@ server:
   # e.g. a read-only data mount
   volumes: []
   volumeMounts: []
+  # Server settings. For data exploration (each browser tab has its own plots):
+  #   - name: DVD_BATON_FREE_PREFIX  # plot IDs starting with this have no baton (each tab edits its own);
+  #     value: "explore-"            #   other plot IDs share the one baton as before
+  #   - name: DVD_BATON              # off: no baton on any plot
+  #     value: "off"
+  #   - name: DVD_CLEANUP            # on: free a plot's state and loaded data when its last tab closes
+  #     value: "on"
+  env: []
+  # e.g. keep the server off a beamline's acquisition node:
+  #   nodeAffinity:
+  #     requiredDuringSchedulingIgnoredDuringExecution:
+  #       nodeSelectorTerms:
+  #         - matchExpressions:
+  #             - key: kubernetes.io/hostname
+  #               operator: NotIn
+  #               values: [p48-k8s-serv-01.diamond.ac.uk]
+  affinity: {}
 
 imagePullSecrets: []
 nameOverride: ""
