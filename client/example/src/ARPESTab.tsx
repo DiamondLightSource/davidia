@@ -13,16 +13,24 @@ interface ConnectedTabProps {
   uuid: string;
   host: string;
   port: string;
+  /** Prefix for every plot ID, e.g. `explore-${uuid}-` for plots of this tab
+   * only (with a server run with DVD_BATON_FREE_PREFIX=explore-) */
+  plotPrefix?: string;
 }
 
-export function ARPESTab({ uuid, host, port }: ConnectedTabProps) {
+export function ARPESTab({
+  uuid,
+  host,
+  port,
+  plotPrefix = '',
+}: ConnectedTabProps) {
   const plots = [
     'plot_0',
     'plot_1',
     'dep_plot_1_vertical',
     'dep_plot_1_horizontal',
     'dep_plot_1_intersection',
-  ];
+  ].map((id) => plotPrefix + id);
 
   const [srcConfig, setSrcConfig] = useState<SourceConfig>({
     plugin: 'NXSImageSourcePlugin',
