@@ -117,10 +117,16 @@ class SourcePlugin(DavidiaPlugin):
         asyncio.run_coroutine_threadsafe(loop_task(), loop)
 
     def stop(self) -> None:
-        if self.loop is None:
+        loop = getattr(self, "loop", None)
+        if loop is None:
             return
-        self.loop.stop()
         self.loop = None
+        # stop() is called from the server's thread; loop.stop() alone is not
+        # thread-safe and would not wake an idle loop, leaving its thread running
+        try:
+            loop.call_soon_threadsafe(loop.stop)
+        except RuntimeError:
+            logger.debug("Loop of %s already closed", self.name)
 
     async def push_data(self, data: _BasePlotMessage) -> None:
         """
