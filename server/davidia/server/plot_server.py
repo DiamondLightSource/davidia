@@ -1,6 +1,6 @@
 import atexit
 import logging
-from asyncio import AbstractEventLoop, Lock, Queue, QueueEmpty, get_running_loop, sleep
+from asyncio import AbstractEventLoop, Lock, Queue, QueueEmpty, get_running_loop, sleep, to_thread
 from collections import defaultdict
 from concurrent.futures import CancelledError, Future
 from time import time_ns
@@ -1072,7 +1072,16 @@ class PlotServer:
                     src_args,
                 )
 
-                source_hook = plugin(**src_args)
+                # Creating a source may read a large file: do it in a worker
+                # thread so other clients' websockets are not stalled meanwhile
+                source_hook = await to_thread(plugin, **src_args)
+
+                if self.cleanup and not self._clients.get(plot_id):
+                    logger.info("Plot %s was cleaned up while its source loaded: discarding it", plot_id)
+                    return
+                if self.plot_configs.get(plot_id) is not config:
+                    logger.info("Plot %s was reconfigured while its source loaded: discarding it", plot_id)
+                    return
 
                 self.plot_source_hooks[plot_id] = source_hook
 
