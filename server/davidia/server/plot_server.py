@@ -295,18 +295,29 @@ class PlotServer:
         A dictionary containing plot source hooks per plot_id
     client_total : int
         Number of clients added to server
+    baton_free_prefix : str | None
+        Plot IDs starting with this prefix have no baton: each of their
+        clients is told it holds its own baton and may change selections
+        and configuration of those plots. Use with per-client plot IDs, so
+        clients do not edit each other's plots. Other plot IDs share the
+        one baton as usual. None: every plot uses the baton; "": no plot does
     cleanup : bool
         If True, all state of a plot ID (data, selections, configuration,
         source and event plugins) is dropped when its last client leaves
     """
 
-    def __init__(self, cleanup: bool = False):
+    def __init__(self, baton_enabled: bool = True, cleanup: bool = False, baton_free_prefix: str | None = None):
         """
         Parameters
         ----------
+        baton_enabled : bool
+            If False, no plot uses the baton (same as baton_free_prefix="")
         cleanup : bool
             Drop a plot's state when its last client leaves
+        baton_free_prefix : str | None
+            Plot IDs starting with this prefix do not use the baton
         """
+        self.baton_free_prefix = "" if not baton_enabled else baton_free_prefix
         self.cleanup = cleanup
         self.loop: AbstractEventLoop | None = None
         self._clients: dict[str, list[PlotClient]] = defaultdict(list)
@@ -412,9 +423,6 @@ class PlotServer:
                 else:
                     deps.add(plot_id)
 
-        if new_baton := uuid not in self.uuids:
-            self.uuids.append(uuid)
-
         if plot_id in self.plot_states:
             plot_state = self.plot_states[plot_id]
             async with plot_state.lock:
@@ -422,6 +430,18 @@ class PlotServer:
                     await client.add_message(plot_state.new_data_message)
                 if plot_state.new_selections_message:
                     await client.add_message(plot_state.new_selections_message)
+
+        if self.baton_free(plot_id):
+            # every client of this plot holds its own baton
+            msg = ws_pack(BatonMessage(baton=uuid, uuids=[uuid]))
+            if msg is not None:
+                await client.add_message(msg)
+            await self.send_next_message()
+            return client
+
+        # uuids lists only clients of plots that share the baton
+        if new_baton := uuid not in self.uuids:
+            self.uuids.append(uuid)
 
         if not self.baton:
             self.baton = uuid
@@ -432,24 +452,40 @@ class PlotServer:
             await self.send_next_message()
         return client
 
+    @property
+    def baton_enabled(self) -> bool:
+        """False if no plot uses the baton"""
+        return self.baton_free_prefix != ""
+
+    def baton_free(self, plot_id: str) -> bool:
+        """True if the plot does not use the baton: each client holds its own"""
+        return self.baton_free_prefix is not None and plot_id.startswith(self.baton_free_prefix)
+
+    def has_baton(self, uuid: str, plot_id: str | None = None) -> bool:
+        """True if client with given uuid may change selections and configuration
+        of the given plot (or of every plot, if no plot ID is given)"""
+        if plot_id is None:
+            return not self.baton_enabled or uuid == self.baton
+        return self.baton_free(plot_id) or uuid == self.baton
+
+    def _uses_baton(self, uuid: str) -> bool:
+        """True if the uuid has a client on any plot that shares the baton"""
+        return any(c.uuid == uuid for p, cl in self._clients.items() if not self.baton_free(p) for c in cl)
+
     async def update_baton(self):
         """Updates plot state and sends messages for new baton"""
+        if not self.baton_enabled:
+            return
         processed_msg = BatonMessage(baton=self.baton, uuids=self.uuids)
         logger.debug("Baton updated: %s", processed_msg)
         for p, cl in self._clients.items():
+            if self.baton_free(p):
+                continue
             msg = await self.update_plot_states_with_message(p, processed_msg)
             if msg is None:
                 continue
             for c in cl:
                 await c.add_message(msg)
-
-    def _any_client(self, plot_id: str, uuid: str) -> bool:
-        for p, cl in self._clients.items():
-            if p != plot_id:
-                for c in cl:
-                    if c.uuid == uuid:
-                        return True
-        return False
 
     async def remove_client(self, plot_id: str, client: PlotClient) -> bool:
         """Remove a client given by a plot ID and client
@@ -474,8 +510,11 @@ class PlotServer:
         if self.cleanup and not clients:
             await self.cleanup_plot(plot_id)
 
+        if self.baton_free(plot_id):
+            return False
+
         uuid = client.uuid
-        if self._any_client(plot_id, uuid):
+        if self._uses_baton(uuid):
             return False
 
         if uuid in self.uuids:
@@ -522,6 +561,9 @@ class PlotServer:
         -------
         True if messages updated
         """
+        if not self.baton_enabled:
+            logger.debug("Ignoring baton donation as baton is disabled")
+            return False
         uuid = message.receiver
         if uuid in self.uuids:
             self.baton = uuid
@@ -1168,7 +1210,7 @@ async def handle_client(server: PlotServer, plot_id: str, socket: WebSocket, uui
 
             match received_message:
                 case ClientConfigMessage():
-                    if uuid == server.baton:
+                    if server.has_baton(uuid, plot_id):
                         await server.set_client_config(plot_id, received_message)
                     else:
                         logger.warning(
@@ -1215,7 +1257,7 @@ async def handle_client(server: PlotServer, plot_id: str, socket: WebSocket, uui
                         client.uuid,
                         received_message,
                     )
-                    is_valid = received_message is not None and client.uuid == server.baton
+                    is_valid = received_message is not None and server.has_baton(client.uuid, plot_id)
                     if is_valid:
                         omit = client  # omit originating client
                     else:

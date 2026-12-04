@@ -36,10 +36,19 @@ def _add_ws_endpoints(app: FastAPI, prefix=""):
       {prefix}/{uuid}/{plot_id}
       {prefix}/{uuid}/{plot_id}/{depends_on}
     """
+    # DVD_BATON=off: no baton on any plot, every client may edit (use with per-client plot IDs)
+    # DVD_BATON_FREE_PREFIX=explore-: only plot IDs starting with this have no baton; others share it
     # DVD_CLEANUP=on: drop a plot's state and loaded data when its last client leaves
+    baton_enabled = os.getenv("DVD_BATON", "on").lower() != "off"
+    baton_free_prefix = os.getenv("DVD_BATON_FREE_PREFIX") or None
     cleanup = os.getenv("DVD_CLEANUP", "off").lower() == "on"
-    logger.info("Plot server: cleanup %s", "on" if cleanup else "off")
-    ps = PlotServer(cleanup=cleanup)
+    logger.info(
+        "Plot server: baton %s, baton-free plot prefix %s, cleanup %s",
+        "on" if baton_enabled else "off",
+        repr(baton_free_prefix),
+        "on" if cleanup else "off",
+    )
+    ps = PlotServer(baton_enabled=baton_enabled, cleanup=cleanup, baton_free_prefix=baton_free_prefix)
     setattr(app, "_plot_server", ps)  # noqa: B010
 
     async def _websocket(

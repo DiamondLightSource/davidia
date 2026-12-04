@@ -1,4 +1,4 @@
-"""Tests for dead-client removal and plot cleanup"""
+"""Tests for dead-client removal, baton-off mode and plot cleanup"""
 
 import asyncio
 from concurrent.futures import Future
@@ -9,7 +9,18 @@ import pytest
 
 from davidia.models.events import TaskResult
 from davidia.models.messages import ClientConfigMessage, TableData, TableMessage
+from davidia.server.fastapi_utils import ws_unpack
 from davidia.server.plot_server import PlotServer
+
+
+def _baton_messages(client):
+    """Unpack queued messages that are baton messages"""
+    msgs = []
+    while not client.queue.empty():
+        m = ws_unpack(client.queue.get_nowait())
+        if isinstance(m, dict) and "baton" in m:
+            msgs.append(m)
+    return msgs
 
 
 @pytest.mark.asyncio
@@ -46,6 +57,108 @@ async def test_dead_baton_holder_is_removed_and_baton_passed_on():
     assert ps.baton == "live0001"
 
 
+@pytest.mark.asyncio
+async def test_baton_off_every_client_holds_its_own_baton():
+    ps = PlotServer(baton_enabled=False)
+    pc_a = await ps.add_client("a-plot_0", AsyncMock(), "aaaa0001")
+    pc_b = await ps.add_client("b-plot_0", AsyncMock(), "bbbb0001")
+
+    assert ps.has_baton("aaaa0001")
+    assert ps.has_baton("bbbb0001")
+    assert ps.baton is None
+
+    # add_client sends the first queued message straight away, so check what was sent
+    sent_a = [ws_unpack(c.args[0]) for c in pc_a.websocket.send_bytes.await_args_list]
+    sent_b = [ws_unpack(c.args[0]) for c in pc_b.websocket.send_bytes.await_args_list]
+    batons_a = [m for m in sent_a if "baton" in m] + _baton_messages(pc_a)
+    batons_b = [m for m in sent_b if "baton" in m] + _baton_messages(pc_b)
+    assert [m["baton"] for m in batons_a] == ["aaaa0001"]
+    assert [m["baton"] for m in batons_b] == ["bbbb0001"]
+
+    # a client leaving must not send anyone a baton message (it would take their baton away)
+    assert not await ps.remove_client("a-plot_0", pc_a)
+    assert _baton_messages(pc_b) == []
+    assert ps.has_baton("bbbb0001")
+
+
+@pytest.mark.asyncio
+async def test_baton_on_only_holder_may_edit():
+    ps = PlotServer()
+    await ps.add_client("plot_0", AsyncMock(), "aaaa0001")
+    await ps.add_client("plot_0", AsyncMock(), "bbbb0001")
+    assert ps.has_baton("aaaa0001")
+    assert not ps.has_baton("bbbb0001")
+
+
+def _sent_batons(client):
+    """Baton holders in baton messages sent or still queued for a client"""
+    sent = [ws_unpack(c.args[0]) for c in client.websocket.send_bytes.await_args_list]
+    return [m["baton"] for m in sent if isinstance(m, dict) and "baton" in m] + [
+        m["baton"] for m in _baton_messages(client)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_mixed_modes_shared_plots_keep_baton_explore_plots_do_not():
+    ps = PlotServer(cleanup=True, baton_free_prefix="explore-")
+    sh_a = await ps.add_client("plot_0", AsyncMock(), "aaaa0001")
+    sh_b = await ps.add_client("plot_0", AsyncMock(), "bbbb0001")
+    ex_c = await ps.add_client("explore-cccc0001-plot_0", AsyncMock(), "cccc0001")
+    ex_d = await ps.add_client("explore-dddd0001-plot_0", AsyncMock(), "dddd0001")
+
+    # shared plots: one baton, held by the first shared client; explore clients aren't in it
+    assert ps.baton == "aaaa0001"
+    assert ps.uuids == ["aaaa0001", "bbbb0001"]
+    assert ps.has_baton("aaaa0001", "plot_0")
+    assert not ps.has_baton("bbbb0001", "plot_0")
+    assert not ps.has_baton("cccc0001", "plot_0")
+
+    # explore plots: each client is told it holds its own baton and may edit its plot
+    assert ps.has_baton("cccc0001", "explore-cccc0001-plot_0")
+    assert ps.has_baton("bbbb0001", "explore-bbbb0001-plot_0")
+    assert _sent_batons(ex_c) == ["cccc0001"]
+    assert _sent_batons(ex_d) == ["dddd0001"]
+    assert set(_sent_batons(sh_b)) == {"aaaa0001"}
+    _sent_batons(sh_a)  # drain
+
+    # an explore client leaving sends nothing to anyone and doesn't touch the shared baton
+    assert not await ps.remove_client("explore-cccc0001-plot_0", ex_c)
+    assert ps.baton == "aaaa0001"
+    assert _baton_messages(sh_a) == [] and _baton_messages(sh_b) == [] and _baton_messages(ex_d) == []
+
+    # the shared baton holder leaving passes the baton to a shared client, never an explore one
+    assert await ps.remove_client("plot_0", sh_a)
+    assert ps.baton == "bbbb0001"
+    assert ps.uuids == ["bbbb0001"]
+    assert _baton_messages(ex_d) == []  # explore clients don't get shared baton messages
+    assert [m["baton"] for m in _baton_messages(sh_b)] == ["bbbb0001"]
+
+
+@pytest.mark.asyncio
+async def test_mixed_modes_same_uuid_on_shared_and_explore_plots():
+    ps = PlotServer(baton_free_prefix="explore-")
+    sh = await ps.add_client("plot_0", AsyncMock(), "aaaa0001")
+    ex = await ps.add_client("explore-aaaa0001-plot_0", AsyncMock(), "aaaa0001")
+    assert ps.uuids == ["aaaa0001"]
+
+    # leaving the explore plot keeps the shared baton
+    assert not await ps.remove_client("explore-aaaa0001-plot_0", ex)
+    assert ps.baton == "aaaa0001" and ps.uuids == ["aaaa0001"]
+
+    # leaving the shared plot as well frees it
+    await ps.remove_client("plot_0", sh)
+    assert ps.baton is None and ps.uuids == []
+
+
+@pytest.mark.asyncio
+async def test_no_prefix_means_every_plot_uses_the_baton():
+    ps = PlotServer()
+    await ps.add_client("explore-aaaa0001-plot_0", AsyncMock(), "aaaa0001")
+    await ps.add_client("explore-bbbb0001-plot_0", AsyncMock(), "bbbb0001")
+    assert ps.baton == "aaaa0001"
+    assert not ps.has_baton("bbbb0001", "explore-bbbb0001-plot_0")
+
+
 def _fill_plot_state(ps: PlotServer, plot_id: str):
     source = MagicMock()
     ps.plot_source_hooks[plot_id] = source
@@ -60,7 +173,7 @@ def _fill_plot_state(ps: PlotServer, plot_id: str):
 
 @pytest.mark.asyncio
 async def test_cleanup_drops_plot_when_last_client_leaves():
-    ps = PlotServer(cleanup=True)
+    ps = PlotServer(baton_enabled=False, cleanup=True)
     pc_0 = await ps.add_client("s1-plot_0", AsyncMock(), "s1")
     pc_1 = await ps.add_client("s1-plot_0", AsyncMock(), "s1")
     keep = await ps.add_client("s2-plot_0", AsyncMock(), "s2")
