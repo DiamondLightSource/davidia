@@ -145,11 +145,14 @@ async def test_add_and_remove_clients(caplog):
     assert len(caplog.text) == 0
     assert ps._clients == defaultdict(list, {"plot_0": [pc_1]})
 
-    # try to remove unknown client
-    await ps.remove_client("plot_0", pc_0)
+    # removing an already removed client (e.g. marked dead after a failed send,
+    # then removed again by its own handler) is a no-op
+    assert pc_0.dead
+    assert not await ps.remove_client("plot_0", pc_0)
     assert ps._clients == defaultdict(list, {"plot_0": [pc_1]})
-    assert "Client plot_0:0 does not exist for plot_0" in caplog.text
-    assert f"Uuid {pc_0.uuid} not in uuids {ps.uuids}" in caplog.text
+    assert ps.uuids == [pc_1.uuid]
+    assert ps.baton == pc_1.uuid
+    assert len(caplog.text) == 0
 
 
 def test_get_plot_ids():

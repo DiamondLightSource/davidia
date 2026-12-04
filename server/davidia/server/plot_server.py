@@ -75,9 +75,13 @@ class PlotClient:
         self.uuid = uuid
         self.queue = Queue()
         self.name = ""
+        self.dead = False
+        """Set when sending fails, so the server can remove this client"""
 
     async def add_message(self, message: bytes):
         """Add message for client"""
+        if self.dead:
+            return  # never sent, so don't let the queue grow
         logger.debug("New message being added to client %s with name %s", self.uuid, self.name)
         await self.queue.put(message)
 
@@ -88,14 +92,28 @@ class PlotClient:
             q.get_nowait()
             q.task_done()
 
-    async def send_next_message(self):
-        """Send next message in queue to client"""
+    async def send_next_message(self) -> bool:
+        """Send next message in queue to client
+
+        Returns False if the client could not be sent to (it is then marked
+        dead). A failure here must not escape: this is often called from
+        another client's handler, which would then wrongly treat its own
+        (live) client as disconnected.
+        """
+        if self.dead:
+            return False
         try:
             msg = self.queue.get_nowait()
             self.queue.task_done()
             await self.websocket.send_bytes(msg)
         except QueueEmpty:
             logger.debug("Queue for client %s is empty", self.uuid)
+        except Exception:
+            logger.info("Could not send to client %s (%s): marking it dead", self.name, self.uuid, exc_info=True)
+            self.dead = True
+            self.clear_queue()
+            return False
+        return True
 
 
 def combine_line_messages(
@@ -433,10 +451,14 @@ class PlotServer:
         -------
         True if messages updated
         """
-        try:
-            self._clients[plot_id].remove(client)
-        except ValueError:
-            logger.warning("Client %s does not exist for %s", client.name, plot_id)
+        clients = self._clients.get(plot_id)
+        if clients is None or client not in clients:
+            # already removed, e.g. marked dead when a send failed and then
+            # removed again when its handler saw the disconnect
+            logger.debug("Client %s already removed from %s", client.name, plot_id)
+            return False
+        clients.remove(client)
+        client.dead = True
 
         uuid = client.uuid
         if self._any_client(plot_id, uuid):
@@ -523,6 +545,15 @@ class PlotServer:
             async with plot_state.lock:
                 plot_state.clear()
 
+    async def remove_dead_clients(self) -> bool:
+        """Removes clients whose sockets failed. Returns True if baton messages were updated"""
+        updated = False
+        for plot_id, cl in list(self._clients.items()):
+            for c in [c for c in cl if c.dead]:
+                logger.info("Removing dead client %s (%s)", c.name, c.uuid)
+                updated |= await self.remove_client(plot_id, c)
+        return updated
+
     async def get_regions(self, plot_id: str) -> list[SelectionBase]:
         """
         Get regions for a given plot ID
@@ -606,9 +637,16 @@ class PlotServer:
         """Sends the next response on the response list and updates the client status"""
         if self.clients_available():
             self.client_status = StatusType.busy
-            for cl in self._clients.values():
-                for c in cl:
-                    await c.send_next_message()
+            any_dead = False
+            for cl in list(self._clients.values()):
+                for c in list(cl):
+                    if not await c.send_next_message():
+                        any_dead = True
+            if any_dead and await self.remove_dead_clients():
+                # baton passed on: send the new baton messages
+                for cl in list(self._clients.values()):
+                    for c in list(cl):
+                        await c.send_next_message()
 
     def convert_line_params_to_data_message(self, plot_id: str, line_params: ClientLineParametersMessage) -> MultiLineMessage:
         """
