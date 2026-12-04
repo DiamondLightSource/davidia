@@ -295,9 +295,19 @@ class PlotServer:
         A dictionary containing plot source hooks per plot_id
     client_total : int
         Number of clients added to server
+    cleanup : bool
+        If True, all state of a plot ID (data, selections, configuration,
+        source and event plugins) is dropped when its last client leaves
     """
 
-    def __init__(self):
+    def __init__(self, cleanup: bool = False):
+        """
+        Parameters
+        ----------
+        cleanup : bool
+            Drop a plot's state when its last client leaves
+        """
+        self.cleanup = cleanup
         self.loop: AbstractEventLoop | None = None
         self._clients: dict[str, list[PlotClient]] = defaultdict(list)
         self.client_status: StatusType = StatusType.busy
@@ -345,18 +355,19 @@ class PlotServer:
                 target_plot_id = result.result.get("target_plot_id")
 
                 if target_plot_id is not None:
+                    target_ids = [target_plot_id]
+                else:
+                    target_ids = list(self.dependents.get(result.plot_id, ()))
+
+                for target_id in target_ids:
+                    if self.cleanup and not self._clients.get(target_id):
+                        # plot was cleaned up while the task ran: don't recreate its state
+                        continue
                     await self._update_and_add_message(
-                        target_plot_id,
+                        target_id,
                         msg,
                         None,
                     )
-                else:
-                    for dependent_plot_id in self.dependents[result.plot_id]:
-                        await self._update_and_add_message(
-                            dependent_plot_id,
-                            msg,
-                            None,
-                        )
 
                 await self.send_next_message()
 
@@ -460,6 +471,9 @@ class PlotServer:
         clients.remove(client)
         client.dead = True
 
+        if self.cleanup and not clients:
+            await self.cleanup_plot(plot_id)
+
         uuid = client.uuid
         if self._any_client(plot_id, uuid):
             return False
@@ -544,6 +558,38 @@ class PlotServer:
             plot_state = self.plot_states[plot_id]
             async with plot_state.lock:
                 plot_state.clear()
+
+    async def cleanup_plot(self, plot_id: str):
+        """
+        Drops all state held for a plot ID: stops and releases its source
+        plugin (and so its loaded data), its event plugins, data, selections,
+        configuration and dependency links
+
+        Parameters
+        ----------
+        plot_id : str
+            ID of plot to clean up
+        """
+        logger.info("Cleaning up plot %s: no clients left", plot_id)
+        self._clients.pop(plot_id, None)
+
+        source_hook = self.plot_source_hooks.pop(plot_id, None)
+        if source_hook is not None:
+            source_hook.stop()
+            try:
+                atexit.unregister(source_hook.stop)
+            except Exception:
+                logger.debug("Source stop callback was not registered", exc_info=True)
+
+        self.selection_hooks.pop(plot_id, None)
+        self.plot_configs.pop(plot_id, None)
+        self.plot_states.pop(plot_id, None)
+        for prefix in ("HM:", "SC:", "SU:"):
+            self.last_colour_maps.pop(prefix + plot_id, None)
+
+        self.dependents.pop(plot_id, None)
+        for deps in self.dependents.values():
+            deps.discard(plot_id)
 
     async def remove_dead_clients(self) -> bool:
         """Removes clients whose sockets failed. Returns True if baton messages were updated"""
@@ -927,7 +973,7 @@ class PlotServer:
     async def _update_and_add_message(self, plot_id: str, processed_msg, omit_client: PlotClient | None):
         new_msg = await self.update_plot_states_with_message(plot_id, processed_msg)
         if new_msg is not None:
-            for c in self._clients[plot_id]:
+            for c in self._clients.get(plot_id, ()):
                 if c is not omit_client:
                     await c.add_message(new_msg)
 

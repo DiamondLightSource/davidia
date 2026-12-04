@@ -36,7 +36,10 @@ def _add_ws_endpoints(app: FastAPI, prefix=""):
       {prefix}/{uuid}/{plot_id}
       {prefix}/{uuid}/{plot_id}/{depends_on}
     """
-    ps = PlotServer()
+    # DVD_CLEANUP=on: drop a plot's state and loaded data when its last client leaves
+    cleanup = os.getenv("DVD_CLEANUP", "off").lower() == "on"
+    logger.info("Plot server: cleanup %s", "on" if cleanup else "off")
+    ps = PlotServer(cleanup=cleanup)
     setattr(app, "_plot_server", ps)  # noqa: B010
 
     async def _websocket(
