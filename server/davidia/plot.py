@@ -38,6 +38,7 @@ from davidia.models.selections import (
     LinearSelection,
     PolygonalSelection,
     RectangularSelection,
+    CrossSelection,
 )
 from davidia.server.fastapi_utils import j_dumps, j_loads, ws_pack
 
@@ -780,6 +781,7 @@ __all__ = [  # noqa: PLE0604
     CircularSelection,
     EllipticalSelection,
     CircularSectorialSelection,
+    CrossSelection,
     ColourMap,
     GlyphType,
     ScaleType,

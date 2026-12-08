@@ -350,6 +350,26 @@ class CircularSectorialSelection(SelectionBase):
             )  # add next cardinal point
         return minmax
 
+class CrossSelection(OrientableSelectionBase):
+    """Class for representing the selection of a cross"""
+
+    arm_length: Float
+
+    def __init__(self, degrees=None, **data):  # for pyright
+        super().__init__(degrees=degrees, **data)
+
+    def pts(self):
+        a = self.angle
+        ca = cos(a)
+        sa = sin(a)
+        s = self.start
+        l = self.arm_length
+        p0 = l * ca + s[0], l * sa + s[1]
+        p1 = l * -sa + s[0], l * ca + s[1]
+        p2 = l * -ca + s[0], l * -sa + s[1]
+        p3 = l * sa + s[0], l * -ca + s[1]
+        return [p0, p1, p2, p3]
+
 
 AnySelection = (
     AxialSelection
@@ -359,6 +379,7 @@ AnySelection = (
     | CircularSelection
     | EllipticalSelection
     | CircularSectorialSelection
+    | CrossSelection
     | SelectionBase
 )
 
@@ -382,6 +403,8 @@ def as_selection(raw: dict | SelectionBase) -> AnySelection:
         oc = CircularSelection
     elif "radii" in raw:
         oc = CircularSectorialSelection
+    elif "arm_length" in raw:
+        oc = CrossSelection
     else:
         raise ValueError(f"Unknown selection that has {raw}")
 
