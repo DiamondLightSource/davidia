@@ -358,16 +358,16 @@ class CrossSelection(OrientableSelectionBase):
     def __init__(self, degrees=None, **data):  # for pyright
         super().__init__(degrees=degrees, **data)
 
-    def pts(self):
+    def pts(self) -> list[FloatTuple]:
         a = self.angle
         ca = cos(a)
         sa = sin(a)
         s = self.start
-        l = self.arm_length
-        p0 = l * ca + s[0], l * sa + s[1]
-        p1 = l * -sa + s[0], l * ca + s[1]
-        p2 = l * -ca + s[0], l * -sa + s[1]
-        p3 = l * sa + s[0], l * -ca + s[1]
+        length = self.arm_length
+        p0 = length * ca + s[0], length * sa + s[1]
+        p1 = length * -sa + s[0], length * ca + s[1]
+        p2 = length * -ca + s[0], length * -sa + s[1]
+        p3 = length * sa + s[0], length * -ca + s[1]
         return [p0, p1, p2, p3]
 
 

@@ -34,11 +34,11 @@ from davidia.models.selections import (
     AxialSelection,
     CircularSectorialSelection,
     CircularSelection,
+    CrossSelection,
     EllipticalSelection,
     LinearSelection,
     PolygonalSelection,
     RectangularSelection,
-    CrossSelection,
 )
 from davidia.server.fastapi_utils import j_dumps, j_loads, ws_pack
 
