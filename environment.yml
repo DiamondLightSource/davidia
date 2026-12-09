@@ -10,6 +10,7 @@ dependencies:
   - requests
   - nodejs == 24
   - numpy
+  - h5py
   - msgpack-python
   - orjson
   - pillow
