@@ -1,0 +1,25 @@
+# Data files
+**/*.nxs
+**/*.nx
+**/*.h5
+**/*.hdf
+**/*.hdf5
+
+# Dependencies and build output (rebuilt inside the image)
+**/node_modules
+**/dist
+**/sdist
+**/*.tsbuildinfo
+client/*/vite.config.js
+client/*/vite.config.d.ts
+
+# Python caches
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/.pytest_cache
+
+# Not needed in images
+.git
+storybook
+typedocs
