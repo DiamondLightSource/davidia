@@ -18,6 +18,7 @@ overrides:
   static-eval: ^2.1.1 # cwise@1.0.10 via static-module
   minimist: "^0.2.4" # tsconfig-paths@4.2.0
   markdown-it: "^14.3.3" # typedoc@0.28.20
+  cross-spawn: "^7.1.1" # eslint@10.13.0, cross-env@7.0.3
 minimumReleaseAge: 4320 # packages must be at least 3 days old
 minimumReleaseAgeExclude:
    - '@h5web/lib'
