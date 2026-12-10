@@ -1,7 +1,7 @@
 import { SelectionType } from './selections/utils';
 import { AiOutlineColumnHeight, AiOutlineColumnWidth } from 'react-icons/ai';
 import { BiCircleQuarter } from 'react-icons/bi';
-import { BsSlashLg } from 'react-icons/bs';
+import { BsPlus, BsSlashLg } from 'react-icons/bs';
 import { MdOutlinePolyline, MdOutlineRectangle } from 'react-icons/md';
 import {
   TbCircle,
@@ -74,6 +74,10 @@ const SELECTION_OPTIONS: Record<SelectionType, SelectionTypeIcons> = {
     Icon: AiOutlineColumnHeight as IIconType,
     label: 'Vertical Axis',
   },
+  [SelectionType.cross]: {
+    Icon: BsPlus as IIconType,
+    label: 'Cross',
+  },
   [SelectionType.unknown]: {
     Icon: TbQuestionMark as IIconType,
     label: 'Unknown',
@@ -114,6 +118,7 @@ function SelectionTypeDropdown(props: SelectionDropdownProps) {
       SelectionType.verticalAxis,
       SelectionType.polygon,
       SelectionType.polyline,
+      SelectionType.cross,
     ],
   } = props;
 

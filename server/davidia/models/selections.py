@@ -223,6 +223,7 @@ class PolygonalSelection(SelectionBase):
             return values
 
         # Note start is ignored and duplicated from first point
+        values = dict(values)
         start = values.get("start", None)
         points = values.get("points", None)
         if start is not None:
