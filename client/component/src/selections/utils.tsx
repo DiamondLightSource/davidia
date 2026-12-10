@@ -370,7 +370,7 @@ function createShape(
             {...props}
           />
         </SvgElement>
-      )
+      );
     case SelectionType.ellipse:
     case SelectionType.circle:
     case SelectionType.sector:
