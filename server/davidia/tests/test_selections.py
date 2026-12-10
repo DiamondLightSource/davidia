@@ -9,6 +9,7 @@ from davidia.models.selections import (
     AxialSelection,
     CircularSectorialSelection,
     CircularSelection,
+    CrossSelection,
     EllipticalSelection,
     LinearSelection,
     PolygonalSelection,
@@ -69,6 +70,13 @@ parameters = [
         dict(radii=(2, 6)),
         [(1 + 3 * 0.5, 2 + 3 * 0.5), (1 + 5 * HRT, 2 + 5 * HRT)],
     ),
+    (
+        CrossSelection,
+        dict(start=(1,2), arm_length=3, degrees=30),
+        dict(arm_length=3, degrees=30),
+        dict(arm_length=4.5),
+        [(1 - 3 * HRT, 2 - 3 * HRT), (1 + 3 * HRT, 2 + 3 * HRT)]
+    )
 ]
 
 
@@ -189,6 +197,10 @@ def test_sector_bounds():
             sector.set_degrees((30 + 90 * m, 60 + 90 * n))
             np.testing.assert_allclose(sector.bounds(), all_bounds[m][n])
 
+
+def test_cross_pts():
+    cs = CrossSelection(start=(1, 2), arm_length=2, degrees=90)
+    np.testing.assert_allclose(cs.pts(), [(1,4), (-1,2), (1,0), (3,2)])
 
 if __name__ == "__main__":
     test_generic_model()

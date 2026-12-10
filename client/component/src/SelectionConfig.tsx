@@ -30,6 +30,7 @@ export const SELECTION_ICONS = {
   sector: '\u25d4',
   horizontalAxis: '\u2194',
   verticalAxis: '\u2195',
+  cross: '\u002b',
   unknown: ' ',
 };
 

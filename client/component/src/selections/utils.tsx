@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Vector3 } from 'three';
 import DvdAxisBox from '../shapes/DvdAxisBox';
 import DvdPolyline from '../shapes/DvdPolyline';
+import DvdCross from '../shapes/DvdCross';
 import AxialSelection from './AxialSelection';
 import CircularSelection from './CircularSelection';
 import CircularSectorialSelection from './CircularSectorialSelection';
@@ -26,6 +27,7 @@ import PolygonalSelection from './PolygonalSelection';
 import RectangularSelection from './RectangularSelection';
 
 import type { Points } from '../MulticlickSelectionTool';
+import CrossSelection from './CrossSelection';
 
 /**
  * Supported types of selections
@@ -40,6 +42,7 @@ enum SelectionType {
   sector = 'sector',
   horizontalAxis = 'horizontalAxis',
   verticalAxis = 'verticalAxis',
+  cross = 'cross',
   unknown = 'unknown',
 }
 
@@ -132,6 +135,8 @@ function getSelectionType(selection: SelectionBase) {
     return SelectionType.circle;
   } else if (CircularSectorialSelection.isShape(selection)) {
     return SelectionType.sector;
+  } else if (CrossSelection.isShape(selection)) {
+    return SelectionType.cross;
   } else {
     return SelectionType.unknown;
   }
@@ -157,6 +162,8 @@ function cloneSelection(selection: SelectionBase) {
     return CircularSelection.createFromSelection(selection);
   } else if (CircularSectorialSelection.isShape(selection)) {
     return CircularSectorialSelection.createFromSelection(selection);
+  } else if (CrossSelection.isShape(selection)) {
+    return CrossSelection.createFromSelection(selection);
   } else {
     return null;
   }
@@ -204,6 +211,8 @@ function createSelection(
       return PolygonalSelection.createFromPoints(true, points);
     case SelectionType.polyline:
       return PolygonalSelection.createFromPoints(false, points);
+    case SelectionType.cross:
+      return CrossSelection.createFromPoints(points);
     case SelectionType.line:
     case SelectionType.unknown:
     default:
@@ -232,6 +241,8 @@ function getClicks(selectionType: SelectionType) {
     case SelectionType.polygon:
     case SelectionType.polyline:
       return PolygonalSelection.clicks();
+    case SelectionType.cross:
+      return CrossSelection.clicks();
     case SelectionType.line:
     case SelectionType.unknown:
     default:
@@ -338,6 +349,19 @@ function createShape(
       return (
         <SvgElement>
           <DvdPolyline
+            size={size}
+            coords={points}
+            strokeDasharray={asDashed ? '10, 10' : undefined}
+            isFixed={isFixed}
+            onHandleChange={onHandleChange}
+            {...props}
+          />
+        </SvgElement>
+      );
+    case SelectionType.cross:
+      return (
+        <SvgElement>
+          <DvdCross
             size={size}
             coords={points}
             strokeDasharray={asDashed ? '10, 10' : undefined}
@@ -494,6 +518,7 @@ function getSelectionLabel(
     sector: string;
     horizontalAxis: string;
     verticalAxis: string;
+    cross: string;
     unknown: string;
   }
 ): string {
@@ -521,6 +546,7 @@ function getSelectionLabelFromID(
     sector: string;
     horizontalAxis: string;
     verticalAxis: string;
+    cross: string;
     unknown: string;
   }
 ): string {
