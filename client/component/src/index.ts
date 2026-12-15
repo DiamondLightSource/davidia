@@ -65,6 +65,7 @@ export { default as AxialSelection } from './selections/AxialSelection';
 export { default as BaseSelection } from './selections/BaseSelection';
 export { default as CircularSectorialSelection } from './selections/CircularSectorialSelection';
 export { default as CircularSelection } from './selections/CircularSelection';
+export { default as CrossSelection } from './selections/CrossSelection';
 export { default as EllipticalSelection } from './selections/EllipticalSelection';
 export { default as LinearSelection } from './selections/LinearSelection';
 export { default as OrientableSelection } from './selections/OrientableSelection';
