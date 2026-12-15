@@ -1,17 +1,14 @@
+import preview from '#.storybook/preview';
 import ndarray from 'ndarray';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { INTERPOLATORS } from '@h5web/lib';
 import { Domain, HeatmapPlot, ScaleType } from '@diamondlightsource/davidia';
 
-const meta: Meta<typeof HeatmapPlot> = {
+const meta = preview.meta({
   title: 'Plots/Heatmap',
   component: HeatmapPlot,
-  tags: ['autodocs'],
-};
+});
 
-export default meta;
-
-export const Heatmap: StoryObj<typeof HeatmapPlot> = {
+export const Heatmap = meta.story({
   args: {
     plotConfig: {
       title: 'Sample Heatmap Plot',
@@ -30,4 +27,4 @@ export const Heatmap: StoryObj<typeof HeatmapPlot> = {
       options: Object.keys(INTERPOLATORS),
     },
   },
-};
+});

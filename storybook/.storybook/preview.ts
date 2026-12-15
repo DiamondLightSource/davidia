@@ -1,37 +1,15 @@
-import type { Preview } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { definePreview } from '@storybook/react-vite';
+import addonDocs from '@storybook/addon-docs';
 
-const preview: Preview = {
+export default definePreview({
   parameters: {
-    actions: { onClick: fn() },
     controls: {
       matchers: {
         color: /(background|color)$/i,
         date: /Date$/i,
       },
     },
-    options: {
-      storySort: {
-        order: [
-          'Plots',
-          [
-            'Line',
-            'Image',
-            'Heatmap',
-            'Scatter',
-            'Surface',
-            'Table',
-            'Video',
-            'ConnectedPlot',
-          ],
-          'Modals',
-          'Toolbar Components',
-        ],
-      },
-    },
   },
-
   tags: ['autodocs'],
-};
-
-export default preview;
+  addons: [addonDocs()],
+});

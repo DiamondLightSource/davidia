@@ -1,15 +1,12 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import preview from '#.storybook/preview';
 import { VideoPlot } from '@diamondlightsource/davidia';
 
-const meta: Meta<typeof VideoPlot> = {
+const meta = preview.meta({
   title: 'Plots/Video',
   component: VideoPlot,
-  tags: ['autodocs'],
-};
+});
 
-export default meta;
-
-export const Video: StoryObj<typeof VideoPlot> = {
+export const Video = meta.story({
   args: {
     plotConfig: {
       title: 'Sample Video Plot',
@@ -20,4 +17,4 @@ export const Video: StoryObj<typeof VideoPlot> = {
     // isImage: true,
     sourceURL: 'Jellyfish_1080_10s_2MB.webm',
   },
-};
+});

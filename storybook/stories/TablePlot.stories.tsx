@@ -1,34 +1,21 @@
+import preview from '#.storybook/preview';
 import ndarray from 'ndarray';
-import type { StoryFn, StoryObj } from '@storybook/react-vite';
-import { TableDisplayProps, TableDisplay } from '@diamondlightsource/davidia';
+import { TableDisplay } from '@diamondlightsource/davidia';
 
-const meta = {
+const meta = preview.meta({
   title: 'Plots/Table',
   component: TableDisplay,
-  tags: ['autodocs'],
-  decorators: [
-    (Story: StoryFn) => (
-      <div style={{ display: 'grid', height: '100vh' }}>
-        <Story />
-      </div>
-    ),
-  ],
-};
-
-export default meta;
-type Story = StoryObj<typeof meta>;
+});
 
 const numbers = Array.from({ length: 101 }, (_, i) => i);
 
-const tableArgs = {
-  cellWidth: 100,
-  cellValues: ndarray(new Float32Array(numbers.length * 5), [5, 20]),
-  displayParams: {},
-} as TableDisplayProps;
-
-export const Table: Story = {
-  args: tableArgs,
+export const Table = meta.story({
+  args: {
+    cellWidth: 100,
+    cellValues: ndarray(new Float32Array(numbers.length * 5), [5, 20]),
+    displayParams: {},
+  },
   parameters: {
     layout: 'padded',
   },
-};
+});

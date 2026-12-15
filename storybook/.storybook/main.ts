@@ -1,6 +1,5 @@
-import type { StorybookConfig } from '@storybook/react-vite';
-
-const config: StorybookConfig = {
+import { defineMain } from '@storybook/react-vite/node';
+export default defineMain({
   stories: [
     '../stories/**/*.mdx',
     '../stories/**/*.stories.@(js|jsx|mjs|ts|tsx)',
@@ -28,12 +27,23 @@ const config: StorybookConfig = {
     disableTelemetry: true,
   },
 
-  typescript: {
-    reactDocgen: 'react-docgen-typescript',
-    reactDocgenTypescriptOptions: {
-      include: ['../../client/component/src/**/*.{ts,tsx}'],
-      tsconfigPath: '../tsconfig.json',
+  storySorts: [
+    {
+      order: [
+        'Plots',
+        [
+          'Line',
+          'Image',
+          'Heatmap',
+          'Scatter',
+          'Surface',
+          'Table',
+          'Video',
+          'ConnectedPlot',
+        ],
+        'Modals',
+        'Toolbar Components',
+      ],
     },
-  },
-};
-export default config;
+  ],
+});
