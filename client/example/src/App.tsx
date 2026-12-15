@@ -15,7 +15,7 @@ export default function App() {
   const port = import.meta.env.VITE_WS_PORT ?? window.location.port;
   console.log('App uuid:', uuid, 'host:', host, 'port:', port);
   return (
-    <Tabs className={'outer-tabs'}>
+    <Tabs className={'outer-tabs'} forceRenderTabPanel>
       <TabList>
         <Tab>Connected</Tab>
         <Tab>ARPES Plot</Tab>

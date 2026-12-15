@@ -126,6 +126,9 @@ export function centredSelection(
 
   selection.name = name;
   selection.colour = colour;
+  // fixed id: when a plot remounts (e.g. switching tabs) and re-creates its initial
+  // selections, the server replaces the ones it holds instead of adding duplicates
+  selection.id = name;
 
   return selection;
 }
