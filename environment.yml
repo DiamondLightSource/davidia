@@ -8,7 +8,7 @@ dependencies:
   - websockets
   - uvicorn
   - requests
-  - nodejs == 24
+  - nodejs == 24.*
   - numpy
   - msgpack-python
   - orjson
