@@ -351,6 +351,7 @@ class CircularSectorialSelection(SelectionBase):
             )  # add next cardinal point
         return minmax
 
+
 class CrossSelection(OrientableSelectionBase):
     """Class for representing the selection of a cross"""
 
