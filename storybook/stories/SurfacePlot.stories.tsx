@@ -1,15 +1,12 @@
+import preview from '#.storybook/preview';
 import ndarray from 'ndarray';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { INTERPOLATORS } from '@h5web/lib';
 import { ScaleType, SurfacePlot } from '@diamondlightsource/davidia';
 
-const meta: Meta<typeof SurfacePlot> = {
+const meta = preview.meta({
   title: 'Plots/Surface',
   component: SurfacePlot,
-  tags: ['autodocs'],
-};
-
-export default meta;
+});
 
 const xx = ndarray(
   new Float32Array([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8]),
@@ -27,7 +24,7 @@ for (let i = 0; i < xx.shape[0]; i++) {
   }
 }
 
-export const Surface: StoryObj<typeof SurfacePlot> = {
+export const Surface = meta.story({
   args: {
     plotConfig: {
       title: 'Surface Plot',
@@ -47,4 +44,4 @@ export const Surface: StoryObj<typeof SurfacePlot> = {
       options: Object.keys(INTERPOLATORS),
     },
   },
-};
+});

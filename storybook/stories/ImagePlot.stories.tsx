@@ -1,16 +1,13 @@
+import preview from '#.storybook/preview';
 import ndarray from 'ndarray';
-import type { StoryObj } from '@storybook/react-vite';
 import { ImagePlot } from '@diamondlightsource/davidia';
 
-const meta = {
+const meta = preview.meta({
   title: 'Plots/Image',
   component: ImagePlot,
-  tags: ['autodocs'],
-};
+});
 
-export default meta;
-
-export const Image: StoryObj<typeof ImagePlot> = {
+export const Image = meta.story({
   args: {
     plotConfig: {
       title: 'Sample Image Plot',
@@ -26,9 +23,9 @@ export const Image: StoryObj<typeof ImagePlot> = {
     ),
     aspect: 'auto',
   },
-};
+});
 
-export const EqualAspect: StoryObj<typeof ImagePlot> = {
+export const EqualAspect = meta.story({
   args: {
     plotConfig: {
       title: 'Equal Image Plot',
@@ -45,9 +42,9 @@ export const EqualAspect: StoryObj<typeof ImagePlot> = {
     ),
     aspect: 'equal',
   },
-};
+});
 
-export const TightAxes: StoryObj<typeof ImagePlot> = {
+export const TightAxes = meta.story({
   args: {
     plotConfig: {
       title: 'Tight Axes Image Plot',
@@ -64,4 +61,4 @@ export const TightAxes: StoryObj<typeof ImagePlot> = {
     ),
     aspect: 'equal',
   },
-};
+});
