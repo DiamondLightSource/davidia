@@ -8,6 +8,8 @@ import LinearSelection from './selections/LinearSelection';
 import AxialSelectionConfig from './AxialSelectionConfig';
 import LinearSelectionConfig from './LinearSelectionConfig';
 import RectangularSelectionConfig from './RectangularSelectionConfig';
+import CrossSelection from './selections/CrossSelection';
+import CrossSelectionConfig from './CrossSelectionConfig';
 import { Fragment, useCallback } from 'react';
 import { HexColorPicker as Picker } from 'react-colorful';
 import styles from './SelectionConfig.module.css';
@@ -207,6 +209,14 @@ function SelectionConfig(props: SelectionConfigProps) {
     } else if (PolygonalSelection.isShape(currentSelection)) {
       modeless.push(
         PolygonalSelectionConfig({
+          selection: currentSelection,
+          updateSelection,
+          disabled,
+        })
+      );
+    } else if (CrossSelection.isShape(currentSelection)) {
+      modeless.push(
+        CrossSelectionConfig({
           selection: currentSelection,
           updateSelection,
           disabled,
