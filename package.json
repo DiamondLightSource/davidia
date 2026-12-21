@@ -12,15 +12,15 @@
     "preinstall": "npx only-allow pnpm",
     "start": "pnpm --filter {client/example} start",
     "build": "pnpm --filter {client/*} build",
-    "start:storybook": "pnpm --filter storybook start",
-    "build:storybook": "pnpm --filter storybook build && pnpx cpy-cli typedocs/index.html storybook/storybook-static/",
+    "start:storybook": "pnpm --filter davidia-storybook start",
+    "build:storybook": "pnpm --filter davidia-storybook build && pnpx cpy-cli typedocs/index.html storybook/storybook-static/",
     "test": "pnpm --filter {client/component} test",
     "prettify": "prettier -w client storybook",
-    "lint": "pnpm --filter {client/*} --filter storybook lint",
-    "lint-fix": "pnpm --filter {client/*} --filter storybook lint-fix",
+    "lint": "pnpm --filter {client/*} --filter davidia-storybook lint",
+    "lint-fix": "pnpm --filter {client/*} --filter davidia-storybook lint-fix",
     "lint:tsc": "pnpm tsc --noEmit",
     "docs": "pnpm --filter {client/component} run docs",
-    "bump-vpatch": "pnpm --filter {client/*} --filter storybook exec pnpm version patch"
+    "bump-vpatch": "pnpm --filter {client/*} --filter davidia-storybook exec pnpm version patch"
   },
   "devDependencies": {
     "@eslint/compat": "^2.1.1",

@@ -1,18 +1,13 @@
+import preview from '#.storybook/preview';
 import ndarray from 'ndarray';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { GlyphType, LinePlot } from '@diamondlightsource/davidia';
 
-const meta: Meta<typeof LinePlot> = {
+const meta = preview.meta({
   title: 'Plots/Line',
   component: LinePlot,
-  tags: ['autodocs'],
-};
+});
 
-export default meta;
-
-type Story = StoryObj<typeof LinePlot>;
-
-export const Single: Story = {
+export const Single = meta.story({
   args: {
     plotConfig: {
       title: 'Sample Line Plot',
@@ -40,9 +35,9 @@ export const Single: Story = {
     xDomain: [0, 11],
     yDomain: [0, 101],
   },
-};
+});
 
-export const Multi: Story = {
+export const Multi = meta.story({
   args: {
     plotConfig: {
       title: 'Sample Multiline Plot',
@@ -83,39 +78,39 @@ export const Multi: Story = {
     xDomain: [8, 27],
     yDomain: [0, 17],
   },
-};
+});
 
-export const DisableSelections: Story = {
+export const DisableSelections = meta.story({
   args: {
-    ...Single.args,
+    ...Single.input.args,
     canEditSelections: false,
   },
-};
+});
 
-export const SingleSelectionOption: Story = {
+export const SingleSelectionOption = meta.story({
   args: {
-    ...Single.args,
+    ...Single.input.args,
     selectionOptions: { verticalAxis: 2 },
   },
-};
+});
 
-export const MultipleSelectionOption: Story = {
+export const MultipleSelectionOption = meta.story({
   args: {
-    ...Single.args,
+    ...Single.input.args,
     selectionOptions: { verticalAxis: 2, line: 0 },
   },
-};
+});
 
-export const NoToolbar: Story = {
+export const NoToolbar = meta.story({
   args: {
-    ...Single.args,
+    ...Single.input.args,
     customToolbarChildren: null,
   },
-};
+});
 
-export const CustomToolbar: Story = {
+export const CustomToolbar = meta.story({
   args: {
-    ...Single.args,
+    ...Single.input.args,
     customToolbarChildren: <button>custom</button>,
   },
-};
+});

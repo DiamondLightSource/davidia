@@ -1,17 +1,14 @@
+import preview from '#.storybook/preview';
 import ndarray from 'ndarray';
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { INTERPOLATORS } from '@h5web/lib';
 import { ScaleType, ScatterPlot } from '@diamondlightsource/davidia';
 
-const meta: Meta<typeof ScatterPlot> = {
+const meta = preview.meta({
   title: 'Plots/Scatter',
   component: ScatterPlot,
-  tags: ['autodocs'],
-};
+});
 
-export default meta;
-
-export const Scatter: StoryObj<typeof ScatterPlot> = {
+export const Scatter = meta.story({
   args: {
     domain: [0, 114],
     plotConfig: {
@@ -38,4 +35,4 @@ export const Scatter: StoryObj<typeof ScatterPlot> = {
       options: Object.keys(INTERPOLATORS),
     },
   },
-};
+});
