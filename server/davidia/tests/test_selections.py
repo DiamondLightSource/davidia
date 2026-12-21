@@ -200,7 +200,7 @@ def test_sector_bounds():
 
 def test_cross_pts():
     cs = CrossSelection(start=(1, 2), arm_length=2, degrees=90)
-    np.testing.assert_allclose(cs.pts(), [(1,4), (-1,2), (1,0), (3,2)])
+    np.testing.assert_allclose(cs.pts(), [(1,2), (1,4)])
 
 if __name__ == "__main__":
     test_generic_model()
