@@ -361,15 +361,9 @@ class CrossSelection(OrientableSelectionBase):
 
     def pts(self) -> list[FloatTuple]:
         a = self.angle
-        ca = cos(a)
-        sa = sin(a)
         s = self.start
         length = self.arm_length
-        p0 = length * ca + s[0], length * sa + s[1]
-        p1 = length * -sa + s[0], length * ca + s[1]
-        p2 = length * -ca + s[0], length * -sa + s[1]
-        p3 = length * sa + s[0], length * -ca + s[1]
-        return [p0, p1, p2, p3]
+        return [s, (s[0] + length * cos(a), s[1] + length * sin(a))]
 
 
 AnySelection = (

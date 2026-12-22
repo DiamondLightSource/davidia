@@ -7,8 +7,6 @@ import type { SelectionBase } from './utils';
 const ARM_DIRECTIONS: readonly [number, number][] = [
   [1, 0], // arm 0, coincident with the angle
   [0, 1], // arm 1, +pi/2
-  [-1, 0], // arm 2, +pi
-  [0, -1], // arm 3, +3pi/2
 ];
 
 /** Class to select a cross */
@@ -30,9 +28,7 @@ export default class CrossSelection extends OrientableSelection {
   }
 
   override getPoints(): Vector3[] {
-    return [0, 1, 2, 3]
-      .map((i) => this._getArm(i))
-      .concat(this._vStart.clone());
+    return [this._vStart.clone(), this._getArm(0), this._getArm(1)];
   }
 
   override toString() {
@@ -77,22 +73,24 @@ export default class CrossSelection extends OrientableSelection {
     pos: [number | undefined, number | undefined]
   ) {
     const c = CrossSelection.createFromSelection(this);
-    if (i === 4) {
-      c.setStart(0, pos[0] ?? c.start[0]);
-      c.setStart(1, pos[1] ?? c.start[1]);
-      return c;
+    let e;
+    switch (i) {
+      case 0:
+        c.setStart(0, pos[0] ?? c.start[0]);
+        c.setStart(1, pos[1] ?? c.start[1]);
+        break;
+      case 1: {
+        e = c._getArm(0);
+        const v = new Vector3(
+          (pos[0] ?? e.x) - c.start[0],
+          (pos[1] ?? e.y) - c.start[1]
+        );
+        const [length, angle] = polar(v);
+        c.armLength = length;
+        c.setAngle(angle);
+        break;
+      }
     }
-    if (i < 0 || i > 3) {
-      return c;
-    }
-    const e = this._getArm(i);
-    const v = new Vector3(
-      (pos[0] ?? e.x) - c.start[0],
-      (pos[1] ?? e.y) - c.start[1]
-    );
-    const [length, angle] = polar(v);
-    c.armLength = length;
-    c.setAngle(angle - (i * Math.PI) / 2);
     return c;
   }
 }
