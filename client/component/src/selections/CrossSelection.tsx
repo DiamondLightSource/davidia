@@ -79,7 +79,7 @@ export default class CrossSelection extends OrientableSelection {
         c.setStart(0, pos[0] ?? c.start[0]);
         c.setStart(1, pos[1] ?? c.start[1]);
         break;
-      case 1:
+      case 1: {
         e = c._getArm(0);
         const v = new Vector3(
           (pos[0] ?? e.x) - c.start[0],
@@ -89,6 +89,7 @@ export default class CrossSelection extends OrientableSelection {
         c.armLength = length;
         c.setAngle(angle);
         break;
+      }
     }
     return c;
   }
