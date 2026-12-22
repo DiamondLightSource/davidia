@@ -16,7 +16,7 @@ function DvdCross(props: DvdCrossProps) {
 
   const dragHandles = useMemo(
     () =>
-      coords.slice(0,2).map((c, i) => {
+      coords.slice(0, 2).map((c, i) => {
         const name = `cross-drag-${i}`;
         return (
           <DvdDragHandle
@@ -37,17 +37,17 @@ function DvdCross(props: DvdCrossProps) {
 
   const L = Math.max(
     ...[
-      [0,0],
-      [size.width,0],
-      [0,size.height],
-      [size.width,size.height]
-    ].map(([x,y])=> Math.hypot(x-centre.x, y-centre.y))
+      [0, 0],
+      [size.width, 0],
+      [0, size.height],
+      [size.width, size.height],
+    ].map(([x, y]) => Math.hypot(x - centre.x, y - centre.y))
   );
 
   const extend = (dir: Vector3) => {
     const u = dir.clone().sub(centre).normalize().multiplyScalar(L);
     return [centre.clone().sub(u), centre.clone().add(u)];
-  }
+  };
 
   const [d0, d1] = extend(handle);
   const [p0, p1] = extend(perp);

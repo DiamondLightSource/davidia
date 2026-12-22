@@ -26,9 +26,9 @@ export default class CrossSelection extends OrientableSelection {
       .applyMatrix3(this._transform)
       .add(this._vStart);
   }
-  
+
   override getPoints(): Vector3[] {
-    return [this._vStart.clone(), this._getArm(0), this._getArm(1)]
+    return [this._vStart.clone(), this._getArm(0), this._getArm(1)];
   }
 
   override toString() {
