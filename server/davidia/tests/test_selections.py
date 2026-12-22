@@ -75,7 +75,7 @@ parameters = [
         dict(start=(1,2), arm_length=3, degrees=30),
         dict(arm_length=3, degrees=30),
         dict(arm_length=4.5),
-        [(1 - 3 * HRT, 2 - 3 * HRT), (1 + 3 * HRT, 2 + 3 * HRT)]
+        [(1, 2), (1 + 3 * HRT, 2 + 3 * 0.5)],
     )
 ]
 
